@@ -4,6 +4,8 @@ built and demoed without hardware. Produces a realistic Philippine solar day
 an optional evening EV charging block."""
 from __future__ import annotations
 
+from typing import Optional
+
 import math
 import random
 from datetime import datetime
@@ -38,8 +40,8 @@ class MockDriver(InverterDriver):
         super().__init__(config)
         self.soc = 55.0
         self.e_pv = self.e_load = self.e_imp = self.e_exp = 0.0
-        self._last: datetime | None = None
-        self._day: int | None = None
+        self._last: Optional[datetime] = None
+        self._day: Optional[int] = None
 
     async def connect(self) -> None:
         return None

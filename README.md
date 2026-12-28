@@ -4,12 +4,13 @@ Open-source solar + battery monitoring for installers and homeowners. Pick your
 inverter from a list, enter its connection details, and get a live energy-flow
 dashboard, daily stats, and history — all running on a small box on the LAN.
 
-Status: **v0.1 scaffold** — setup wizard, live dashboard, simulator driver, and a
-first real driver (Deye / Sunsynk over Modbus TCP, untested on hardware).
+Status: **v0.1** — setup wizard, live dashboard, simulator driver, and two real
+drivers awaiting hardware confirmation: LuxPower (WiFi/LAN dongle, local TCP) and
+Deye / Sunsynk (Modbus TCP).
 
 ## Quick start
 
-Without Docker (needs Python 3.11+ and Node 20+):
+Without Docker (needs Python 3.9+ — 3.11+ recommended — and Node 20+):
 
 ```bash
 ./dev.sh
@@ -44,6 +45,7 @@ backend/app/
     registry.py     brand → driver map; exposes each driver's config_schema to the wizard
     mock.py         simulator (realistic PH solar day, household load, optional EV block)
     deye_sunsynk.py Modbus TCP driver
+    luxpower.py     LuxPower dongle local-TCP driver (protocol test in tests/test_luxpower.py)
   poller.py         one asyncio task per site; stores readings, fans out over websocket
   insights/         kWh integration, self-consumption / self-sufficiency, history buckets
   db.py             SQLAlchemy models (SQLite by default; set ENERGY_DB_URL for Postgres)

@@ -1,6 +1,8 @@
 """SQLite storage via SQLAlchemy. Swap the URL for Postgres/Timescale later."""
 from __future__ import annotations
 
+from typing import Optional
+
 import json
 import os
 from datetime import datetime, timezone
@@ -87,7 +89,7 @@ def get_session() -> Session:
     return SessionLocal()
 
 
-def latest_reading(session: Session, site_id: int) -> Reading | None:
+def latest_reading(session: Session, site_id: int) -> Optional[Reading]:
     return session.scalars(
         select(Reading).where(Reading.site_id == site_id).order_by(Reading.ts.desc()).limit(1)
     ).first()

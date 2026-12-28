@@ -6,11 +6,13 @@ from typing import Any
 
 from .base import InverterDriver
 from .deye_sunsynk import DeyeSunsynkDriver
+from .luxpower import LuxPowerDriver
 from .mock import MockDriver
 
 DRIVERS: dict[str, type[InverterDriver]] = {
     MockDriver.info.id: MockDriver,
     DeyeSunsynkDriver.info.id: DeyeSunsynkDriver,
+    LuxPowerDriver.info.id: LuxPowerDriver,
     # Coming next: huawei (Modbus TCP), growatt (cloud), solaredge (cloud), fronius (local HTTP)
 }
 

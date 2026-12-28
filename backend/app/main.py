@@ -6,7 +6,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -129,7 +129,7 @@ def api_history(site_id: int, hours: int = 24, bucket: int = 5):
 
 
 @app.get("/api/sites/{site_id}/summary")
-def api_summary(site_id: int, date: str | None = None):
+def api_summary(site_id: int, date: Optional[str] = None):
     with get_session() as s:
         site = s.get(Site, site_id)
         if not site:

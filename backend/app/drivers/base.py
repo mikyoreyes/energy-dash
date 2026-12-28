@@ -15,7 +15,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 
 
 @dataclass
@@ -47,8 +47,8 @@ class ConfigField:
     type: Literal["text", "password", "number", "select", "ip"] = "text"
     required: bool = True
     default: Any = None
-    help: str | None = None
-    options: list[dict[str, str]] | None = None  # for type == "select"
+    help: Optional[str] = None
+    options: Optional[list[dict[str, str]]] = None  # for type == "select"
 
 
 @dataclass
@@ -60,7 +60,7 @@ class DriverInfo:
     models: list[str]
     has_battery: bool = True
     has_grid_meter: bool = True
-    notes: str | None = None
+    notes: Optional[str] = None
 
 
 class DriverError(Exception):
