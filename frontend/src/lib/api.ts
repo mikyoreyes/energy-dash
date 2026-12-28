@@ -95,8 +95,8 @@ export const api = {
       })
     ),
   deleteSite: (id: number) => j<void>(fetch(`/api/sites/${id}`, { method: "DELETE" })),
-  history: (id: number, hours = 24) =>
-    j<Snapshot[]>(fetch(`/api/sites/${id}/history?hours=${hours}&bucket=5`)),
+  history: (id: number, hours = 24, bucket = 5) =>
+    j<Snapshot[]>(fetch(`/api/sites/${id}/history?hours=${hours}&bucket=${bucket}`)),
   summary: (id: number) => j<Summary>(fetch(`/api/sites/${id}/summary`)),
   liveSocket: (id: number) => {
     const proto = location.protocol === "https:" ? "wss" : "ws";

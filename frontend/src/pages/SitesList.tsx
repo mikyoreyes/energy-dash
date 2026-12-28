@@ -36,13 +36,15 @@ export default function SitesList() {
             <strong>{s.name}</strong>
             <span className="muted">{s.driver_id}</span>
             {s.latest ? (
-              <span>
-                ☀ {kw(s.latest.pv_power_w)} · ⌂ {kw(s.latest.load_power_w)} · 🔋 {s.latest.battery_soc_pct.toFixed(0)}%
+              <span className="live">
+                <span>Solar <b>{kw(s.latest.pv_power_w)}</b></span>
+                <span>Home <b>{kw(s.latest.load_power_w)}</b></span>
+                <span>Battery <b>{s.latest.battery_soc_pct.toFixed(0)}%</b></span>
               </span>
             ) : (
               <span className="muted">no data yet</span>
             )}
-            <span className={`tag ${s.status.ok === false ? "bad" : "ok"}`}>{s.status.ok === false ? "error" : "online"}</span>
+            <span className={`tag ${s.status.ok === false ? "bad" : "ok"}`}>{s.status.ok === false ? "Unreachable" : "Online"}</span>
           </Link>
         ))}
       </div>

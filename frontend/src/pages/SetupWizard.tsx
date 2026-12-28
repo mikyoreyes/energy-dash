@@ -92,7 +92,7 @@ export default function SetupWizard() {
                   <button key={d.id} className="card" onClick={() => chooseDriver(d)}>
                     <strong>{d.name}</strong>
                     <span className="muted">{d.models.join(" · ")}</span>
-                    <span className="tag">{d.connection.replace("_", " ")}</span>
+                    <span className="tag">{d.connection.replace("_", " ").replace("mock", "simulated")}</span>
                   </button>
                 ))}
               </div>

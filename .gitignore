@@ -10,3 +10,9 @@ frontend/dist/
 # misc
 .env
 .DS_Store
+
+# local secrets / build artifacts
+token.txt
+*.tsbuildinfo
+*.patch
+*.tar.gz

@@ -9,20 +9,28 @@ first real driver (Deye / Sunsynk over Modbus TCP, untested on hardware).
 
 ## Quick start
 
+Without Docker (needs Python 3.11+ and Node 20+):
+
 ```bash
-docker compose up --build
-# open http://localhost:8080  →  Add site  →  Simulator
+./dev.sh
+# open http://localhost:5173  →  Add site  →  Simulator
 ```
 
-Development (hot reload):
+`dev.sh` creates a virtualenv in `backend/.venv`, installs dependencies the first
+time, and runs both servers with hot reload. Or run them by hand:
 
 ```bash
-# backend
-cd backend && pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-# frontend (proxies /api and /ws to :8000)
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload --port 8000
+# in another terminal — proxies /api and /ws to :8000
 cd frontend && npm install && npm run dev
+```
+
+With Docker (for a Pi / mini PC deployment):
+
+```bash
+docker compose up --build
+# open http://localhost:8080
 ```
 
 Tests: `cd backend && pytest`

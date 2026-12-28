@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Area, ComposedChart, CartesianGrid, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import EnergyFlow from "../components/EnergyFlow";
+import PowerCharts from "../components/PowerCharts";
 import { api, Site, Snapshot, Summary } from "../lib/api";
+
+const RANGES = [
+  { id: "6h", label: "6 h", hours: 6, bucket: 2 },
+  { id: "24h", label: "24 h", hours: 24, bucket: 5 },
+  { id: "7d", label: "7 days", hours: 168, bucket: 30 },
+] as const;
 
 export default function SiteDashboard() {
   const { id } = useParams();
@@ -12,7 +18,9 @@ export default function SiteDashboard() {
   const [live, setLive] = useState<Snapshot | null>(null);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("24h");
   const [wsState, setWsState] = useState<"connecting" | "live" | "offline">("connecting");
+  const r = RANGES.find((x) => x.id === range)!;
 
   useEffect(() => {
     let alive = true;
@@ -22,7 +30,6 @@ export default function SiteDashboard() {
       if (!alive) return;
       setSite(s);
       if (s?.latest) setLive((l) => l ?? s.latest);
-      setHistory(await api.history(siteId, 24));
       setSummary(await api.summary(siteId));
     };
     load();
@@ -32,6 +39,17 @@ export default function SiteDashboard() {
       clearInterval(t);
     };
   }, [siteId]);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.history(siteId, r.hours, r.bucket).then((h) => alive && setHistory(h));
+    load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [siteId, r]);
 
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -53,35 +71,31 @@ export default function SiteDashboard() {
   }, [siteId]);
 
   async function remove() {
-    if (!site || !confirm(`Delete site "${site.name}" and its readings?`)) return;
+    if (!site || !confirm(`Delete "${site.name}" and all its readings? This can't be undone.`)) return;
     await api.deleteSite(site.id);
     nav("/");
   }
 
-  if (!site) return <div className="muted">Loading…</div>;
+  if (!site) return <p className="muted">Loading…</p>;
 
-  const chart = history.map((h) => ({
-    t: new Date(h.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    PV: h.pv_power_w / 1000,
-    Load: h.load_power_w / 1000,
-    Grid: h.grid_power_w / 1000,
-    Battery: h.battery_power_w / 1000,
-    SOC: h.battery_soc_pct,
-  }));
+  const online = wsState === "live" && site.status.ok !== false;
+  const status = site.status.ok === false ? `Inverter unreachable: ${site.status.error}` : wsState === "live" ? "Live" : "Reconnecting…";
 
   return (
     <div>
       <header className="site-head">
         <div>
-          <Link to="/" className="muted">
+          <Link to="/" className="crumb">
             ← All sites
           </Link>
           <h1>{site.name}</h1>
-          <span className="muted">
-            {site.driver_id} · every {site.poll_seconds}s ·{" "}
-            <span className={`dot ${wsState === "live" && site.status.ok !== false ? "ok" : "bad"}`} />{" "}
-            {site.status.ok === false ? `error: ${site.status.error}` : wsState}
-          </span>
+          <div className="meta">
+            <span>
+              <span className={`dot ${online ? "ok" : ""}`} /> {status}
+            </span>
+            <span>·</span>
+            <span>{site.driver_id}, every {site.poll_seconds}s</span>
+          </div>
         </div>
         <button className="ghost danger" onClick={remove}>
           Delete site
@@ -90,56 +104,80 @@ export default function SiteDashboard() {
 
       <div className="grid2">
         <section className="panel">
-          <h2>Live</h2>
-          {live ? <EnergyFlow s={live} /> : <p className="muted">Waiting for first reading…</p>}
+          <div className="panel-head">
+            <h2>Right now</h2>
+            {live && <span className="muted small">{new Date(live.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}
+          </div>
+          {live ? <EnergyFlow s={live} today={summary && summary.samples > 0 ? { pv: summary.pv_kwh, load: summary.load_kwh, imp: summary.grid_import_kwh, exp: summary.grid_export_kwh } : undefined} /> : <p className="muted">Waiting for the first reading…</p>}
         </section>
+
         <section className="panel">
-          <h2>Today {summary?.date}</h2>
+          <div className="panel-head">
+            <h2>Today</h2>
+            <span className="muted small">{summary?.date}</span>
+          </div>
           {summary && summary.samples > 0 ? (
-            <div className="stats">
-              <Stat label="Solar produced" v={`${summary.pv_kwh} kWh`} />
-              <Stat label="Home used" v={`${summary.load_kwh} kWh`} />
-              <Stat label="Grid import" v={`${summary.grid_import_kwh} kWh`} />
-              <Stat label="Grid export" v={`${summary.grid_export_kwh} kWh`} />
-              <Stat label="Self-consumption" v={summary.self_consumption_pct != null ? `${summary.self_consumption_pct}%` : "—"} hint="share of solar used at home" />
-              <Stat label="Self-sufficiency" v={summary.self_sufficiency_pct != null ? `${summary.self_sufficiency_pct}%` : "—"} hint="share of home load not from grid" />
-              <Stat label="Peak solar" v={`${((summary.peak_pv_w ?? 0) / 1000).toFixed(1)} kW`} />
-              <Stat label="Peak load" v={`${((summary.peak_load_w ?? 0) / 1000).toFixed(1)} kW`} />
-            </div>
+            <>
+              <div className="stats">
+                <Stat color="var(--solar)" k="Solar" v={summary.pv_kwh!} />
+                <Stat color="var(--home)" k="Home" v={summary.load_kwh!} />
+                <Stat color="var(--grid)" k="Imported" v={summary.grid_import_kwh!} />
+                <Stat color="var(--grid)" k="Exported" v={summary.grid_export_kwh!} />
+              </div>
+              <div className="meters">
+                <Meter k="Solar used at home" v={summary.self_consumption_pct} hint="share of today's solar consumed on site instead of exported" />
+                <Meter k="Home powered without grid" v={summary.self_sufficiency_pct} hint="share of today's consumption covered by solar and battery" />
+              </div>
+              <p className="note">
+                Peak solar {((summary.peak_pv_w ?? 0) / 1000).toFixed(1)} kW · peak load {((summary.peak_load_w ?? 0) / 1000).toFixed(1)} kW
+              </p>
+            </>
           ) : (
-            <p className="muted">Collecting data — stats appear after a few readings.</p>
+            <p className="muted">Today's totals appear after the first few readings.</p>
           )}
         </section>
       </div>
 
       <section className="panel">
-        <h2>Last 24 hours</h2>
-        <ResponsiveContainer width="100%" height={280}>
-          <ComposedChart data={chart}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2f3a" />
-            <XAxis dataKey="t" minTickGap={40} />
-            <YAxis yAxisId="kw" unit=" kW" width={60} />
-            <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} unit="%" width={45} />
-            <Tooltip contentStyle={{ background: "#151922", border: "1px solid #2a2f3a" }} />
-            <Legend />
-            <Area yAxisId="kw" type="monotone" dataKey="PV" stroke="#f5b84b" fill="#f5b84b33" isAnimationActive={false} />
-            <Area yAxisId="kw" type="monotone" dataKey="Load" stroke="#7aa2f7" fill="#7aa2f722" isAnimationActive={false} />
-            <Line yAxisId="kw" type="monotone" dataKey="Grid" stroke="#f7768e" dot={false} isAnimationActive={false} />
-            <Line yAxisId="kw" type="monotone" dataKey="Battery" stroke="#9ece6a" dot={false} isAnimationActive={false} />
-            <Line yAxisId="pct" type="monotone" dataKey="SOC" stroke="#bb9af7" dot={false} strokeDasharray="4 2" isAnimationActive={false} />
-          </ComposedChart>
-        </ResponsiveContainer>
-        <p className="muted small">Grid: positive = import, negative = export. Battery: positive = discharging, negative = charging.</p>
+        <div className="panel-head">
+          <h2>Power</h2>
+          <div className="seg" role="tablist" aria-label="Time range">
+            {RANGES.map((x) => (
+              <button key={x.id} role="tab" aria-selected={range === x.id} className={range === x.id ? "on" : ""} onClick={() => setRange(x.id)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <PowerCharts history={history} longRange={r.hours > 24} />
       </section>
     </div>
   );
 }
 
-function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
+function Stat({ color, k, v }: { color: string; k: string; v: number }) {
   return (
-    <div className="stat" title={hint}>
-      <span className="muted">{label}</span>
-      <strong>{v}</strong>
+    <div className="stat">
+      <span className="k">
+        <i style={{ background: color }} />
+        {k}
+      </span>
+      <span className="v">
+        {v.toFixed(1)}
+        <small>kWh</small>
+      </span>
+    </div>
+  );
+}
+
+function Meter({ k, v, hint }: { k: string; v?: number | null; hint: string }) {
+  return (
+    <div className="meter" title={hint}>
+      <span>{k}</span>
+      <span className="v">{v != null ? `${Math.round(v)}%` : "—"}</span>
+      <span className="bar">
+        <i style={{ width: `${v ?? 0}%` }} />
+      </span>
     </div>
   );
 }
