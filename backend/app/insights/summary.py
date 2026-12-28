@@ -41,9 +41,18 @@ def daily_summary(session: Session, site_id: int, day_start_utc: datetime) -> di
     batt_in = _energy_from_power(rows, "battery_power_w", -1)
     batt_out = _energy_from_power(rows, "battery_power_w", +1)
 
+    # Prefer the inverter's own daily counters when the driver reports them
+    # (they cover the whole day even if we only started polling recently).
+    last = rows[-1]
+    source = "integrated"
+    if (last.energy_pv_today_kwh or last.energy_load_today_kwh or last.energy_import_today_kwh or last.energy_export_today_kwh):
+        pv, load, imp, exp = last.energy_pv_today_kwh, last.energy_load_today_kwh, last.energy_import_today_kwh, last.energy_export_today_kwh
+        source = "inverter"
+
     self_consumed = max(pv - exp, 0)
     return {
         "samples": len(rows),
+        "source": source,
         "pv_kwh": round(pv, 2),
         "load_kwh": round(load, 2),
         "grid_import_kwh": round(imp, 2),

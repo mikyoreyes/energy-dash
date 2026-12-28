@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ConfigField, Driver, Snapshot, kw } from "../lib/api";
+import { api, ConfigField, Discovered, Driver, Snapshot, kw } from "../lib/api";
 
 type Step = 1 | 2 | 3;
 
@@ -15,6 +15,7 @@ export default function SetupWizard() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; error?: string; snapshot?: Snapshot } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [scan, setScan] = useState<{ running: boolean; subnet?: string | null; devices?: Discovered[]; error?: string }>({ running: false });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,6 +44,23 @@ export default function SetupWizard() {
     } finally {
       setTesting(false);
     }
+  }
+
+  async function runScan() {
+    setScan({ running: true });
+    try {
+      const r = await api.discover();
+      setScan({ running: false, ...r });
+    } catch (e) {
+      setScan({ running: false, error: String(e) });
+    }
+  }
+
+  function useDevice(d: Discovered) {
+    const next: Record<string, unknown> = { ...config, host: d.host, port: d.port };
+    if (d.datalog_serial) next.datalog_serial = d.datalog_serial;
+    setConfig(next);
+    setTestResult(null);
   }
 
   async function save() {
@@ -105,6 +123,36 @@ export default function SetupWizard() {
         <section>
           <h2>{driver.name}</h2>
           {driver.notes && <p className="muted">{driver.notes}</p>}
+          {driver.config_schema.some((f) => f.key === "host") && (
+            <div className="scan">
+              <div className="row" style={{ marginTop: 0 }}>
+                <button type="button" className="ghost" onClick={runScan} disabled={scan.running}>
+                  {scan.running ? "Scanning your network…" : "Find devices on my network"}
+                </button>
+                {scan.subnet && !scan.running && <span className="muted small">scanned {scan.subnet}</span>}
+              </div>
+              {scan.error && <div className="alert err">{scan.error}</div>}
+              {scan.devices && scan.devices.length === 0 && (
+                <p className="muted small">Nothing answered on the inverter ports. Make sure this computer is on the same Wi-Fi as the dongle, then enter the IP by hand.</p>
+              )}
+              {scan.devices && scan.devices.length > 0 && (
+                <ul className="found">
+                  {scan.devices.map((d) => (
+                    <li key={`${d.host}:${d.port}`}>
+                      <div>
+                        <b>{d.host}</b> <span className="muted">:{d.port} — {d.label}</span>
+                        {d.datalog_serial && <span className="muted"> · dongle {d.datalog_serial}</span>}
+                        {d.note && <div className="muted small">{d.note}</div>}
+                      </div>
+                      <button type="button" className="ghost" onClick={() => useDevice(d)}>
+                        Use
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();

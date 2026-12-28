@@ -69,7 +69,12 @@ async function j<T>(r: Promise<Response>): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
+export type Discovered = { host: string; port: number; driver_id: string | null; label: string; datalog_serial?: string; note?: string };
+
 export const api = {
+  subnet: () => j<{ subnet: string | null }>(fetch("/api/discover/subnet")),
+  discover: (subnet?: string) =>
+    j<{ subnet: string | null; devices: Discovered[]; error?: string }>(fetch(`/api/discover${subnet ? `?subnet=${encodeURIComponent(subnet)}` : ""}`)),
   drivers: () => j<Driver[]>(fetch("/api/drivers")),
   testDriver: (driver_id: string, config: Record<string, unknown>) =>
     j<{ ok: boolean; error?: string; snapshot?: Snapshot }>(

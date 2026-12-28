@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .db import Site, get_session, init_db, latest_reading
+from .discover import local_subnet, sweep
 from .drivers.base import DriverError
 from .drivers.registry import build_driver, list_drivers
 from .insights.summary import daily_summary, history
@@ -63,6 +64,17 @@ async def api_test_driver(req: TestRequest):
         raise HTTPException(400, str(e))
     except (DriverError, OSError, asyncio.TimeoutError) as e:
         return {"ok": False, "error": str(e) or "timeout"}
+
+
+@app.get("/api/discover")
+async def api_discover(subnet: Optional[str] = None):
+    """Sweep the LAN for inverter dongles. Takes a few seconds on a /24."""
+    return await sweep(subnet)
+
+
+@app.get("/api/discover/subnet")
+def api_discover_subnet():
+    return {"subnet": local_subnet()}
 
 
 # ---------- sites ----------
