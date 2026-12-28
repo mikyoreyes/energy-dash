@@ -1,0 +1,18 @@
+services:
+  api:
+    build: ./backend
+    volumes:
+      - energy-data:/app/data
+    environment:
+      - ENERGY_DB_URL=sqlite:////app/data/energy.db
+    restart: unless-stopped
+    # Uncomment for RS485/USB adapters:
+    # devices: ["/dev/ttyUSB0:/dev/ttyUSB0"]
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  energy-data:
